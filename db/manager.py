@@ -1,6 +1,7 @@
 """
 Discovery E-Commerce Intelligence - 공유 DB 매니저
 SQLite(개발) / PostgreSQL(운영) 자동 전환
+insert_alert(): PostgreSQL 우선 시도 → SQLite 폴백
 """
 import os
 import sqlite3
@@ -17,7 +18,19 @@ except ImportError:
     pass
 
 _DB_PATH = os.getenv("SQLITE_PATH", str(Path(__file__).parent / "discovery.db"))
-_PG_URL  = os.getenv("DATABASE_URL", "")  # postgresql://user:pass@host/db
+_PG_URL  = os.getenv("DATABASE_URL", "")   # postgresql://user:pass@host/db
+
+# PostgreSQL 개별 설정 (DATABASE_URL 미설정 시 자동 조합)
+_PG_HOST = os.getenv("POSTGRES_HOST", "")
+_PG_PORT = int(os.getenv("POSTGRES_PORT", 5432))
+_PG_DB   = os.getenv("POSTGRES_DB",   "discovery")
+_PG_USER = os.getenv("POSTGRES_USER", "discovery_user")
+_PG_PASS = os.getenv("POSTGRES_PASSWORD", "")
+
+
+def _pg_available() -> bool:
+    """PostgreSQL 연결 설정 존재 여부"""
+    return bool(_PG_URL or _PG_HOST)
 
 
 def get_engine():
@@ -36,6 +49,28 @@ def get_conn():
     """sqlite3 직접 연결 컨텍스트 매니저"""
     conn = sqlite3.connect(_DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@contextmanager
+def get_pg_conn():
+    """
+    PostgreSQL psycopg2 연결 컨텍스트 매니저.
+    DATABASE_URL 또는 POSTGRES_HOST/DB/USER/PASSWORD 환경변수 사용.
+    """
+    import psycopg2
+    dsn = _PG_URL or (
+        f"host={_PG_HOST} port={_PG_PORT} dbname={_PG_DB} "
+        f"user={_PG_USER} password={_PG_PASS}"
+    )
+    conn = psycopg2.connect(dsn)
     try:
         yield conn
         conn.commit()
@@ -124,6 +159,38 @@ def upsert_voc_daily(row: dict):
 
 
 def insert_alert(alert: dict) -> int:
+    """
+    issue_alerts 삽입.
+    PostgreSQL 환경변수 설정 시 PostgreSQL 우선 저장 (Redash 즉시 반영).
+    미설정 시 SQLite 폴백.
+    """
+    _vals = (
+        alert["alert_type"], alert["severity"], alert["title"],
+        alert.get("description", ""), alert.get("related_news_ids", "[]"),
+        alert.get("related_tickers", "[]"), alert.get("voc_spike_date"),
+        alert.get("rdi_score"), alert.get("stock_change_pct"),
+    )
+
+    # ── PostgreSQL 우선 시도 ────────────────────────────────
+    if _pg_available():
+        try:
+            with get_pg_conn() as conn:
+                cur = conn.cursor()
+                cur.execute("""
+                    INSERT INTO issue_alerts
+                        (alert_type, severity, title, description,
+                         related_news_ids, related_tickers, voc_spike_date,
+                         rdi_score, stock_change_pct)
+                    VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s)
+                    RETURNING id
+                """, _vals)
+                row_id = cur.fetchone()[0]
+                print(f"[DB] PostgreSQL insert_alert 완료: id={row_id}")
+                return row_id
+        except Exception as e:
+            print(f"[DB] PostgreSQL insert_alert 실패, SQLite 폴백: {e}")
+
+    # ── SQLite 폴백 ────────────────────────────────────────
     with get_conn() as conn:
         cur = conn.execute("""
             INSERT INTO issue_alerts
@@ -131,12 +198,7 @@ def insert_alert(alert: dict) -> int:
                  related_news_ids, related_tickers, voc_spike_date,
                  rdi_score, stock_change_pct)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            alert["alert_type"], alert["severity"], alert["title"],
-            alert.get("description", ""), alert.get("related_news_ids", "[]"),
-            alert.get("related_tickers", "[]"), alert.get("voc_spike_date"),
-            alert.get("rdi_score"), alert.get("stock_change_pct")
-        ))
+        """, _vals)
         return cur.lastrowid
 
 
