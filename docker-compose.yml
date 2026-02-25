@@ -1,0 +1,167 @@
+# ============================================================
+# Discovery E-Commerce Intelligence — 전체 스택
+# 실행: docker compose up -d
+# ============================================================
+
+x-redash-env: &redash-env
+  REDASH_DATABASE_URL: "postgresql://redash:redash_pass@postgres/redash"
+  REDASH_REDIS_URL: "redis://redis:6379/0"
+  REDASH_SECRET_KEY: "${REDASH_SECRET_KEY:-discovery-secret-change-me}"
+  REDASH_RATELIMIT_ENABLED: "false"
+  REDASH_ENFORCE_HTTPS: "false"
+
+services:
+  # ── Streamlit 대시보드 ───────────────────────────────────
+  streamlit:
+    build:
+      context: ./streamlit
+      dockerfile: Dockerfile
+    container_name: discovery_streamlit
+    ports:
+      - "8501:8501"
+    environment:
+      - SQLITE_PATH=/app/db/discovery.db
+      - NEWS_ADMIN_URL=http://news-administor:8000
+      - SIGNAL_STOCK_URL=http://signal-stock:8001
+      - VOC_SPIKE_URL=http://voc-spike:8002
+    volumes:
+      - ./db:/app/db
+      - ./streamlit:/app
+    command: streamlit run app.py --server.port 8501 --server.headless true
+    restart: unless-stopped
+    networks:
+      - discovery_net
+    depends_on:
+      - news-administor
+      - signal-stock
+      - voc-spike
+
+  # ── news-administor API ──────────────────────────────────
+  news-administor:
+    build:
+      context: ./news-administor
+      dockerfile: Dockerfile
+    container_name: discovery_news_admin
+    ports:
+      - "8000:8000"
+    environment:
+      - NEWSAPI_KEY=${NEWSAPI_KEY}
+      - NOTION_TOKEN=${NOTION_TOKEN}
+      - SQLITE_PATH=/app/db/discovery.db
+    volumes:
+      - ./db:/app/db
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── signal-stock API ─────────────────────────────────────
+  signal-stock:
+    build:
+      context: ./signal-stock
+      dockerfile: Dockerfile
+    container_name: discovery_signal_stock
+    ports:
+      - "8001:8001"
+    environment:
+      - NEWSAPI_KEY=${NEWSAPI_KEY}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      - SQLITE_PATH=/app/db/discovery.db
+    volumes:
+      - ./db:/app/db
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── voc-spike API ────────────────────────────────────────
+  voc-spike:
+    build:
+      context: ./voc-spike
+      dockerfile: Dockerfile
+    container_name: discovery_voc_spike
+    ports:
+      - "8002:8002"
+    environment:
+      - SQLITE_PATH=/app/db/discovery.db
+    volumes:
+      - ./db:/app/db
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── Redash (우선순위 1순위) ──────────────────────────────
+  redash:
+    image: redash/redash:10.1.0.b50633
+    container_name: discovery_redash
+    depends_on: [postgres, redis]
+    ports:
+      - "5000:5000"
+    environment:
+      <<: *redash-env
+      REDASH_WEB_WORKERS: "4"
+    command: server
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  redash-worker:
+    image: redash/redash:10.1.0.b50633
+    container_name: discovery_redash_worker
+    depends_on: [postgres, redis]
+    environment:
+      <<: *redash-env
+      QUEUES: "queries,scheduled_queries,celery"
+      WORKERS_COUNT: "2"
+    command: worker
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  redash-scheduler:
+    image: redash/redash:10.1.0.b50633
+    container_name: discovery_redash_scheduler
+    depends_on: [postgres, redis]
+    environment:
+      <<: *redash-env
+      QUEUES: "celery"
+      WORKERS_COUNT: "1"
+    command: scheduler
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── PostgreSQL ───────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: discovery_postgres
+    environment:
+      POSTGRES_DB: redash
+      POSTGRES_USER: redash
+      POSTGRES_PASSWORD: redash_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./redash/init-discovery-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── Redis ────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: discovery_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - discovery_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  discovery_net:
+    driver: bridge
+    name: discovery_network

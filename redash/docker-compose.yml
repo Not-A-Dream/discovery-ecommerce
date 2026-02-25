@@ -1,0 +1,105 @@
+# ============================================================
+# Redash — 데이터 쿼리 & 대시보드 (우선순위 1순위)
+# 실행: docker compose -f redash/docker-compose.yml up -d
+# 접속: http://localhost:5000
+# ============================================================
+
+x-redash-env: &redash-env
+  REDASH_DATABASE_URL: "postgresql://redash:redash_pass@postgres/redash"
+  REDASH_REDIS_URL: "redis://redis:6379/0"
+  REDASH_SECRET_KEY: "${REDASH_SECRET_KEY:-discovery-redash-secret-change-me}"
+  REDASH_RATELIMIT_ENABLED: "false"
+  REDASH_MAIL_SERVER: ""
+  REDASH_ENFORCE_HTTPS: "false"
+  PYTHONUNBUFFERED: "0"
+  GUNICORN_TIMEOUT: "60"
+
+services:
+  # ── Redash 앱 ────────────────────────────────────────────
+  redash:
+    image: redash/redash:10.1.0.b50633
+    container_name: discovery_redash
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "5000:5000"
+    environment:
+      <<: *redash-env
+      REDASH_WEB_WORKERS: "4"
+    command: server
+    restart: unless-stopped
+    volumes:
+      - redash_data:/app/redash/data
+    networks:
+      - discovery_net
+
+  # ── Redash 스케줄러 ──────────────────────────────────────
+  scheduler:
+    image: redash/redash:10.1.0.b50633
+    container_name: discovery_redash_scheduler
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      <<: *redash-env
+      QUEUES: "celery"
+      WORKERS_COUNT: "1"
+    command: scheduler
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── Redash 워커 ──────────────────────────────────────────
+  worker:
+    image: redash/redash:10.1.0.b50633
+    container_name: discovery_redash_worker
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      <<: *redash-env
+      QUEUES: "queries,scheduled_queries,celery"
+      WORKERS_COUNT: "2"
+    command: worker
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── PostgreSQL (Redash 메타데이터) ───────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: discovery_postgres
+    environment:
+      POSTGRES_DB: redash
+      POSTGRES_USER: redash
+      POSTGRES_PASSWORD: redash_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # discovery 데이터용 별도 DB 초기화
+      - ./init-discovery-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - discovery_net
+
+  # ── Redis ────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: discovery_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - discovery_net
+
+volumes:
+  redash_data:
+  postgres_data:
+  redis_data:
+
+networks:
+  discovery_net:
+    driver: bridge
+    name: discovery_network
