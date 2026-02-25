@@ -50,6 +50,7 @@ logs/
 
 # ── Streamlit ──────────────────────────────────────────────
 .streamlit/secrets.toml
+streamlit/secrets.toml
 
 # ── Docker ─────────────────────────────────────────────────
 postgres-data/
