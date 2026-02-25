@@ -5,6 +5,8 @@ backgroundColor = "#F8FAFC"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#0F172A"
 font = "sans serif"
+# Streamlit 1.32+에서 빈 값 참조 경고 방지
+widgetBackgroundColor = "#FFFFFF"
 
 [server]
 headless = true
@@ -16,4 +18,5 @@ port = 8501
 gatherUsageStats = false
 
 [runner]
-fastReruns = true
+# fastReruns: JS 동적 모듈 로드 실패 오류 방지를 위해 비활성화
+fastReruns = false
