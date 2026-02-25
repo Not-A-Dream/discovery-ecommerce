@@ -7,6 +7,7 @@ x-redash-env: &redash-env
   REDASH_DATABASE_URL: "postgresql://redash:redash_pass@postgres/redash"
   REDASH_REDIS_URL: "redis://redis:6379/0"
   REDASH_SECRET_KEY: "${REDASH_SECRET_KEY:-discovery-secret-change-me}"
+  REDASH_COOKIE_SECRET: "${REDASH_SECRET_KEY:-discovery-secret-change-me}"
   REDASH_RATELIMIT_ENABLED: "false"
   REDASH_ENFORCE_HTTPS: "false"
 

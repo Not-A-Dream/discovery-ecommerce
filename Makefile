@@ -28,17 +28,19 @@ install:
 db-init:
 	python -c "import sys; sys.path.insert(0,'db'); from manager import init_db; init_db()"
 
-# ── Redash만 실행 ──────────────────────────────────────────
+# ── Redash만 실행 (초기화 포함) ────────────────────────────
 redash:
-	docker compose up -d postgres redis redash redash-worker redash-scheduler
+	@echo "  [1/3] PostgreSQL + Redis 기동 중..."
+	docker compose up -d postgres redis
+	@echo "  DB 준비 대기 (15초)..."
+	sleep 15
+	@echo "  [2/3] Redash DB 초기화 (최초 1회)..."
+	docker compose run --rm redash create_db || true
+	@echo "  [3/3] Redash 서비스 기동 중..."
+	docker compose up -d redash redash-worker redash-scheduler
 	@echo ""
-	@echo "  Redash 시작 중... (약 30초 소요)"
-	@echo "  접속: http://localhost:5000"
-	@echo ""
-	@echo "  초기 설정 (최초 1회):"
-	@echo "    docker exec discovery_redash python manage.py database create_tables"
-	@echo "    docker exec -it discovery_redash python manage.py users create_root \\"
-	@echo "      --email admin@discovery.com --password yourpass --name Admin"
+	@echo "  Redash 시작 완료 → http://localhost:5000"
+	@echo "  최초 접속 시 /setup 에서 관리자 계정 생성"
 	@echo ""
 
 # ── 전체 스택 ──────────────────────────────────────────────
