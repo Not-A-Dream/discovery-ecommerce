@@ -1,39 +1,27 @@
 -- ============================================================
 -- Redash 쿼리 05: 키워드 빈도 분석 (뉴스 + VOC 통합)
--- 파라미터: {{days}} (기본: 30), {{source_type}} (기본: all) — news | voc | all
--- 파라미터 비어 있어도 동작 (COALESCE 기본값 적용)
+-- 기본 조회 범위: 최근 30일, 뉴스+VOC 전체 (파라미터 입력 불필요)
 -- ============================================================
 
-WITH
--- 파라미터 기본값 처리
-params AS (
-    SELECT
-        COALESCE(NULLIF('{{days}}', '')::INTEGER, 30)         AS days,
-        COALESCE(NULLIF('{{source_type}}', ''), 'all')        AS source_type
-),
-news_kws AS (
+WITH news_kws AS (
     SELECT
         'news'    AS source_type,
         kw.value  AS keyword,
         n.sentiment,
         DATE(n.published_at) AS ref_date
     FROM news_articles n,
-         JSONB_ARRAY_ELEMENTS_TEXT(n.keywords) AS kw,
-         params p
-    WHERE n.published_at >= NOW() - (p.days * INTERVAL '1 day')
-      AND p.source_type IN ('news', 'all')
+         JSONB_ARRAY_ELEMENTS_TEXT(n.keywords) AS kw
+    WHERE n.published_at >= NOW() - INTERVAL '30 days'
 ),
 voc_kws AS (
     SELECT
-        'voc'    AS source_type,
-        kw.value AS keyword,
+        'voc'      AS source_type,
+        kw.value   AS keyword,
         'negative' AS sentiment,
-        v.date   AS ref_date
+        v.date     AS ref_date
     FROM voc_daily_stats v,
-         JSONB_ARRAY_ELEMENTS_TEXT(v.top_keywords) AS kw,
-         params p
-    WHERE v.date >= CURRENT_DATE - (p.days * INTERVAL '1 day')
-      AND p.source_type IN ('voc', 'all')
+         JSONB_ARRAY_ELEMENTS_TEXT(v.top_keywords) AS kw
+    WHERE v.date >= CURRENT_DATE - INTERVAL '30 days'
 ),
 combined AS (
     SELECT * FROM news_kws

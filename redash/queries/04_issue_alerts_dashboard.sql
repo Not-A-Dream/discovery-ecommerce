@@ -1,8 +1,7 @@
 -- ============================================================
 -- Redash 쿼리 04: 통합 이슈 알림 대시보드
 -- 클릭 시 관련 뉴스·VOC 연계 조회
--- 파라미터: {{severity}} (기본: 전체), {{alert_type}} (기본: 전체), {{days}} (기본: 7)
--- 파라미터 비어 있어도 동작 (COALESCE 기본값 적용)
+-- 기본 조회 범위: 최근 7일, 전체 심각도/유형 (파라미터 입력 불필요)
 -- ============================================================
 
 SELECT
@@ -48,10 +47,7 @@ SELECT
     EXTRACT(HOUR FROM NOW() - a.created_at)::INTEGER AS hours_ago
 
 FROM issue_alerts a
-WHERE
-    a.created_at >= NOW() - (COALESCE(NULLIF('{{days}}', '')::INTEGER, 7) * INTERVAL '1 day')
-    AND (NULLIF('{{severity}}',   '') IS NULL OR '{{severity}}'   = '전체' OR a.severity   = '{{severity}}')
-    AND (NULLIF('{{alert_type}}', '') IS NULL OR '{{alert_type}}' = '전체' OR a.alert_type = '{{alert_type}}')
+WHERE a.created_at >= NOW() - INTERVAL '7 days'
 ORDER BY
     CASE a.severity WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
     a.created_at DESC;

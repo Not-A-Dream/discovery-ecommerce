@@ -1,8 +1,7 @@
 -- ============================================================
 -- Redash 쿼리 02: 뉴스 감성 트렌드 조회
 -- 대시보드: 뉴스 Impact 모니터링
--- 파라미터: {{days}} (기본: 30), {{category}} (기본: 전체), {{ticker}} (기본: 전체)
--- 파라미터 비어 있어도 동작 (COALESCE 기본값 적용)
+-- 기본 조회 범위: 최근 30일, 전체 카테고리/티커 (파라미터 입력 불필요)
 -- ============================================================
 
 WITH daily_news AS (
@@ -16,10 +15,7 @@ WITH daily_news AS (
         ROUND(AVG(sentiment_score)::NUMERIC, 3)        AS avg_sent_score,
         MAX(impact_score)                              AS max_impact
     FROM news_articles
-    WHERE
-        published_at >= NOW() - (COALESCE(NULLIF('{{days}}', '')::INTEGER, 30) * INTERVAL '1 day')
-        AND (NULLIF('{{category}}', '') IS NULL OR '{{category}}' = '전체' OR category = '{{category}}')
-        AND (NULLIF('{{ticker}}',   '') IS NULL OR '{{ticker}}'   = '전체' OR related_ticker = '{{ticker}}')
+    WHERE published_at >= NOW() - INTERVAL '30 days'
     GROUP BY DATE(published_at)
 ),
 top_articles AS (
@@ -39,7 +35,7 @@ top_articles AS (
             ORDER BY impact_score DESC
         ) <= 3) AS top3_articles
     FROM news_articles
-    WHERE published_at >= NOW() - (COALESCE(NULLIF('{{days}}', '')::INTEGER, 30) * INTERVAL '1 day')
+    WHERE published_at >= NOW() - INTERVAL '30 days'
     GROUP BY DATE(published_at)
 )
 SELECT
