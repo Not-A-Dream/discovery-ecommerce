@@ -12,6 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from pydantic import BaseModel
 
+# Telegram 알림 모듈
+_ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, _ROOT)
+try:
+    from utils.notifier import notify_alert
+except ImportError:
+    def notify_alert(*a, **kw): return False
+
 # 기존 e-commerce-discovery 모듈 재사용
 ECOMM_PATH = os.getenv("ECOMM_DISCOVERY_PATH",
     r"C:\Discovery\Ocean\dev\e-commerce-discovery")
@@ -152,19 +160,32 @@ def _collect_stock_news(targets: list):
         print("[signal-stock] newsapi-python 미설치")
 
 def _create_stock_alert(stock: dict, price: float, change_pct: float, sig: str):
-    """급등/급락 시 통합 알림 생성"""
+    """급등/급락 시 issue_alerts 저장 + Telegram 발송"""
     try:
         from db.manager import insert_alert
-        severity = "high" if abs(change_pct) >= 5 else "medium"
+        severity  = "high" if abs(change_pct) >= 5 else "medium"
         direction = "급등" if change_pct > 0 else "급락"
+        title     = f"{stock['name']} ({stock['ticker']}) 주가 {direction} {abs(change_pct):.1f}%"
+        desc      = f"현재가 ${price:.2f} | 변동률 {change_pct:+.2f}%"
+
         insert_alert({
-            "alert_type": "stock",
-            "severity":   severity,
-            "title":      f"{stock['name']} ({stock['ticker']}) 주가 {direction} {abs(change_pct):.1f}%",
-            "description": f"현재가 ${price:.2f} | 변동률 {change_pct:+.2f}%",
+            "alert_type":      "stock",
+            "severity":        severity,
+            "title":           title,
+            "description":     desc,
             "related_tickers": json.dumps([stock["ticker"]]),
             "stock_change_pct": change_pct,
         })
+        notify_alert(
+            alert_type="stock", severity=severity,
+            title=title, description=desc,
+            extras={
+                "현재가":  f"${price:.2f}",
+                "변동률":  f"{change_pct:+.2f}%",
+                "지역":   stock.get("region", "-"),
+            },
+        )
+        print(f"[signal-stock] 알림 생성 + Telegram 발송: {title}")
     except Exception as e:
         print(f"[signal-stock] 알림 생성 실패: {e}")
 

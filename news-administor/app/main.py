@@ -12,6 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from pydantic import BaseModel
 
+# Telegram 알림 모듈
+_ROOT = os.path.join(os.path.dirname(__file__), "../..")
+sys.path.insert(0, _ROOT)
+try:
+    from utils.notifier import notify_alert
+except ImportError:
+    def notify_alert(*a, **kw): return False
+
 # Purple-Letter 모듈 경로 (기존 프로젝트 재사용)
 PURPLE_LETTER_PATH = os.getenv("PURPLE_LETTER_PATH",
     r"C:\Discovery\Land\Purple-Letter")
@@ -166,6 +174,14 @@ def create_alert(alert: AlertCreate):
             "related_news_ids": json.dumps(alert.related_news_ids),
             "related_tickers":  json.dumps(alert.related_tickers),
         })
+        # high / medium 알림은 Telegram 즉시 발송
+        if alert.severity in ("high", "medium"):
+            notify_alert(
+                alert_type=alert.alert_type,
+                severity=alert.severity,
+                title=alert.title,
+                description=alert.description or "",
+            )
         return {"status": "created", "id": aid}
     except Exception as e:
         return {"status": "error", "detail": str(e)}
@@ -211,7 +227,11 @@ def _collect_newsapi():
         from newsapi import NewsApiClient
         api = NewsApiClient(api_key=os.getenv("NEWSAPI_KEY", ""))
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../.."))
-        from db.manager import get_conn
+        from db.manager import get_conn, insert_alert
+
+        # 부정 키워드 — 제목 포함 시 고영향 판정
+        _NEG_KW = ["급락", "폭락", "리콜", "소비자불만", "이슈", "사태",
+                   "피해", "사기", "배송지연", "집단소송", "과징금", "적자"]
 
         keywords = ["ecommerce", "쿠팡", "Amazon", "Coupang", "online shopping"]
         for kw in keywords:
@@ -222,17 +242,47 @@ def _collect_newsapi():
                     from_param=(datetime.now() - timedelta(minutes=10)).strftime("%Y-%m-%d"),
                 )
                 for art in resp.get("articles", []):
+                    title = art.get("title") or ""
+                    url   = art.get("url")   or ""
+
+                    # 고영향 판정: 부정 키워드 포함 여부
+                    is_negative = any(neg in title for neg in _NEG_KW)
+                    sentiment   = "negative" if is_negative else "neutral"
+                    impact      = 0.85 if is_negative else 0.5
+
                     with get_conn() as conn:
                         conn.execute("""
                             INSERT OR IGNORE INTO news_articles
-                                (title, url, source, published_at, category, sentiment,
-                                 sentiment_score, impact_score)
-                            VALUES (?, ?, ?, ?, 'general', 'neutral', 0.5, 6.0)
+                                (title, url, source, published_at, category,
+                                 sentiment, sentiment_score, impact_score)
+                            VALUES (?, ?, ?, ?, 'general', ?, ?, ?)
                         """, (
-                            art.get("title"), art.get("url"),
+                            title, url,
                             art.get("source", {}).get("name"),
                             art.get("publishedAt"),
+                            sentiment, impact, impact,
                         ))
+
+                    # 고영향 부정 뉴스 → issue_alerts + Telegram
+                    if is_negative and impact >= 0.8:
+                        try:
+                            insert_alert({
+                                "alert_type": "news",
+                                "severity":   "high",
+                                "title":      f"[고영향 뉴스] {title[:60]}",
+                                "description": f"출처: {art.get('source', {}).get('name', '?')} | 키워드: {kw}",
+                                "related_news_ids": "[]",
+                                "related_tickers":  "[]",
+                            })
+                            notify_alert(
+                                alert_type="news", severity="high",
+                                title=f"[고영향 뉴스] {title[:60]}",
+                                description=f"출처: {art.get('source', {}).get('name', '?')}",
+                                extras={"키워드": kw, "감성": "부정"},
+                            )
+                        except Exception as ae:
+                            print(f"[news-administor] 고영향 알림 생성 실패: {ae}")
+
             except Exception as e:
                 print(f"[news-administor] NewsAPI '{kw}' 수집 실패: {e}")
     except ImportError:

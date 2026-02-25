@@ -13,6 +13,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from pydantic import BaseModel
 
+# Telegram 알림 모듈
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
+try:
+    from utils.notifier import notify_alert
+except ImportError:
+    def notify_alert(*a, **kw): return False
+
 # 기존 k_rdi_backtest 경로
 K_RDI_PATH = os.getenv("K_RDI_PATH", r"C:\Discovery\Land\k_rdi_backtest")
 if os.path.exists(K_RDI_PATH):
@@ -172,9 +179,10 @@ def _save_voc_daily(date: str, total: int, voc_count: int, platform: str):
         })
 
         if spike:
+            severity = "high" if rdi > 80 else "medium"
             insert_alert({
                 "alert_type": "voc",
-                "severity":   "high" if rdi > 80 else "medium",
+                "severity":   severity,
                 "title":      f"VOC 스파이크 감지 — {date}",
                 "description": f"RDI {rdi:.1f} | VOC {voc_count}/{total}건 | 플랫폼: {platform}",
                 "voc_spike_date": date,
@@ -182,6 +190,12 @@ def _save_voc_daily(date: str, total: int, voc_count: int, platform: str):
                 "related_news_ids": "[]",
                 "related_tickers":  "[]",
             })
+            notify_alert(
+                alert_type="voc", severity=severity,
+                title=f"VOC 스파이크 감지 — {date}",
+                description=f"RDI {rdi:.1f} | VOC {voc_count}/{total}건 | 플랫폼: {platform}",
+                extras={"RDI 점수": f"{rdi:.1f}", "임계치": "72.0"},
+            )
 
     except Exception as e:
         print(f"[voc-spike] 저장 실패: {e}")
@@ -272,9 +286,10 @@ def _scheduled_rdi_check():
                 (today,)
             )
             if exist.empty:
+                severity = "high" if rdi > 80 else "medium"
                 insert_alert({
                     "alert_type": "voc",
-                    "severity":   "high" if rdi > 80 else "medium",
+                    "severity":   severity,
                     "title":      f"VOC 스파이크 감지 — {today}",
                     "description": f"RDI {rdi:.1f} | 7일 VOC {voc_7d}건 | 30일 VOC {voc_30d}건",
                     "voc_spike_date": today,
@@ -282,7 +297,13 @@ def _scheduled_rdi_check():
                     "related_news_ids": "[]",
                     "related_tickers":  "[]",
                 })
-                print(f"[voc-spike] 스파이크 알림 생성: RDI {rdi:.1f}")
+                notify_alert(
+                    alert_type="voc", severity=severity,
+                    title=f"VOC 스파이크 감지 — {today}",
+                    description=f"RDI {rdi:.1f} | 7일 VOC {voc_7d}건 | 30일 VOC {voc_30d}건",
+                    extras={"RDI 점수": f"{rdi:.1f}", "7일 VOC": f"{voc_7d}건", "30일 VOC": f"{voc_30d}건"},
+                )
+                print(f"[voc-spike] 스파이크 알림 생성 + Telegram 발송: RDI {rdi:.1f}")
 
         print(f"[voc-spike] RDI 갱신: {today} → {rdi:.1f} (spike={spike})")
 
