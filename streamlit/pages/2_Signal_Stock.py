@@ -11,6 +11,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 from data.db_data import load_stock_data, load_news_articles
+from components.review_ticker import render_review_ticker
 
 st.set_page_config(page_title="Signal Stock | Discovery", page_icon="S", layout="wide")
 
@@ -50,6 +51,9 @@ def make_price_history(ticker: str, days: int = 30):
 
 
 stk, news = load()
+
+# ── 긍정 리뷰 티커 ─────────────────────────────────────────
+render_review_ticker()
 
 # ── 헤더 ───────────────────────────────────────────────────
 st.markdown("""

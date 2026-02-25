@@ -10,6 +10,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 import pandas as pd
 from data.db_data import load_news_articles, load_sentiment_timeline
+from components.review_ticker import render_review_ticker
 
 st.set_page_config(page_title="News Admin | Discovery", page_icon="N", layout="wide")
 
@@ -60,6 +61,9 @@ def load():
     return load_news_articles(80), load_sentiment_timeline(30)
 
 news_df, tl = load()
+
+# ── 긍정 리뷰 티커 ─────────────────────────────────────────
+render_review_ticker()
 
 # ── 헤더 ───────────────────────────────────────────────────
 st.markdown("""

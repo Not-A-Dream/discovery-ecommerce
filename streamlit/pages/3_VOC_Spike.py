@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 import random
 from data.db_data import load_voc_daily_stats, load_news_articles
 from data.sample_data import generate_internal_reviews, generate_platform_summary
+from components.review_ticker import render_review_ticker
 
 st.set_page_config(page_title="VOC Spike | Discovery", page_icon="V", layout="wide")
 
@@ -52,6 +53,9 @@ def load():
 
 
 voc, news, reviews, platform_summary = load()
+
+# ── 긍정 리뷰 티커 ─────────────────────────────────────────
+render_review_ticker()
 
 KWS_NEG = ["배송지연", "환불거절", "품질불량", "포장불량", "오배송",
            "취소불가", "고객센터불만", "가품의심", "파손", "늦은답변"]

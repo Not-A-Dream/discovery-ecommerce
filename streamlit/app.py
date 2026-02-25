@@ -19,6 +19,7 @@ from data.db_data import (
     load_stock_data,
     load_issue_alerts,
 )
+from components.review_ticker import render_review_ticker
 
 st.set_page_config(
     page_title="Discovery E-Commerce Intelligence",
@@ -153,6 +154,9 @@ hr { border-color: #E2E8F0 !important; }
 .streamlit-expanderHeader { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; }
 </style>
 """, unsafe_allow_html=True)
+
+# ── 긍정 리뷰 티커 ─────────────────────────────────────────
+render_review_ticker()
 
 # ── 세션 상태 ──────────────────────────────────────────────
 if "selected_alert" not in st.session_state:
