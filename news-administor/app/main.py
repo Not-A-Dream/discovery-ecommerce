@@ -9,6 +9,7 @@ from typing import Optional, List
 
 from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from pydantic import BaseModel
 
 # Purple-Letter 모듈 경로 (기존 프로젝트 재사용)
@@ -195,6 +196,60 @@ def _collect_rss(source: str):
         print(f"[news-administor] RSS 수집 완료: {source}")
     except ImportError:
         print("[news-administor] scraper 모듈 없음 — Purple-Letter 경로 확인 필요")
+
+# ── 스케줄러 ───────────────────────────────────────────────
+_scheduler = AsyncIOScheduler(timezone="Asia/Seoul")
+
+def _scheduled_collect():
+    """5분마다 뉴스 수집 (RSS + NewsAPI)"""
+    _collect_rss("all")
+    _collect_newsapi()
+
+def _collect_newsapi():
+    """NewsAPI 직접 수집 (Purple-Letter 없을 때 폴백)"""
+    try:
+        from newsapi import NewsApiClient
+        api = NewsApiClient(api_key=os.getenv("NEWSAPI_KEY", ""))
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../.."))
+        from db.manager import get_conn
+
+        keywords = ["ecommerce", "쿠팡", "Amazon", "Coupang", "online shopping"]
+        for kw in keywords:
+            try:
+                resp = api.get_everything(
+                    q=kw, language="ko" if "쿠팡" in kw else "en",
+                    sort_by="publishedAt", page_size=5,
+                    from_param=(datetime.now() - timedelta(minutes=10)).strftime("%Y-%m-%d"),
+                )
+                for art in resp.get("articles", []):
+                    with get_conn() as conn:
+                        conn.execute("""
+                            INSERT OR IGNORE INTO news_articles
+                                (title, url, source, published_at, category, sentiment,
+                                 sentiment_score, impact_score)
+                            VALUES (?, ?, ?, ?, 'general', 'neutral', 0.5, 6.0)
+                        """, (
+                            art.get("title"), art.get("url"),
+                            art.get("source", {}).get("name"),
+                            art.get("publishedAt"),
+                        ))
+            except Exception as e:
+                print(f"[news-administor] NewsAPI '{kw}' 수집 실패: {e}")
+    except ImportError:
+        print("[news-administor] newsapi-python 미설치")
+
+@app.on_event("startup")
+async def start_scheduler():
+    _scheduler.add_job(
+        _scheduled_collect, "interval", minutes=5, id="news_collect",
+        max_instances=1, coalesce=True,
+    )
+    _scheduler.start()
+    print("[news-administor] 스케줄러 시작 (5분 간격 뉴스 수집)")
+
+@app.on_event("shutdown")
+async def stop_scheduler():
+    _scheduler.shutdown()
 
 if __name__ == "__main__":
     import uvicorn

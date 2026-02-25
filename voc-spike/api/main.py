@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, BackgroundTasks, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from pydantic import BaseModel
 
 # 기존 k_rdi_backtest 경로
@@ -224,6 +225,83 @@ async def upload_csv(file: UploadFile = File(...)):
         return {"status": "uploaded", "rows": len(daily), "preview": results[:5]}
     except Exception as e:
         return {"error": str(e)}
+
+# ── 스케줄러 ───────────────────────────────────────────────
+_scheduler = AsyncIOScheduler(timezone="Asia/Seoul")
+
+def _scheduled_rdi_check():
+    """매시간 오늘 VOC 데이터 RDI 재계산 및 스파이크 알림"""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../.."))
+        from db.manager import query_df, upsert_voc_daily, insert_alert
+
+        today = datetime.now().strftime("%Y-%m-%d")
+        row = query_df(
+            "SELECT * FROM voc_daily_stats WHERE date = ?", (today,)
+        )
+        if row.empty:
+            print(f"[voc-spike] {today} 데이터 없음 — 스케줄 스킵")
+            return
+
+        r = row.iloc[0]
+        hist = query_df("""
+            SELECT voc_count FROM voc_daily_stats
+            WHERE date BETWEEN date(?, '-30 days') AND date(?, '-1 day')
+            ORDER BY date
+        """, (today, today))
+
+        voc_series = hist["voc_count"].tolist() + [int(r["voc_count"])]
+        voc_7d  = sum(voc_series[-7:])
+        voc_30d = sum(voc_series[-30:])
+
+        rdi   = get_model().predict_rdi(voc_7d, voc_30d, datetime.now().weekday())
+        spike = rdi >= 72.0
+
+        upsert_voc_daily({
+            "date": today,
+            "total_reviews": int(r["total_reviews"]),
+            "voc_count":     int(r["voc_count"]),
+            "rdi_score":     rdi,
+            "spike_alert":   int(spike),
+        })
+
+        if spike:
+            # 같은 날짜 중복 알림 방지
+            exist = query_df(
+                "SELECT id FROM issue_alerts WHERE alert_type='voc' AND voc_spike_date=?",
+                (today,)
+            )
+            if exist.empty:
+                insert_alert({
+                    "alert_type": "voc",
+                    "severity":   "high" if rdi > 80 else "medium",
+                    "title":      f"VOC 스파이크 감지 — {today}",
+                    "description": f"RDI {rdi:.1f} | 7일 VOC {voc_7d}건 | 30일 VOC {voc_30d}건",
+                    "voc_spike_date": today,
+                    "rdi_score":  rdi,
+                    "related_news_ids": "[]",
+                    "related_tickers":  "[]",
+                })
+                print(f"[voc-spike] 스파이크 알림 생성: RDI {rdi:.1f}")
+
+        print(f"[voc-spike] RDI 갱신: {today} → {rdi:.1f} (spike={spike})")
+
+    except Exception as e:
+        print(f"[voc-spike] 스케줄 RDI 체크 실패: {e}")
+
+@app.on_event("startup")
+async def start_scheduler():
+    # 매시간 정각 RDI 갱신
+    _scheduler.add_job(
+        _scheduled_rdi_check, "cron", minute=0, id="rdi_hourly",
+        max_instances=1, coalesce=True,
+    )
+    _scheduler.start()
+    print("[voc-spike] 스케줄러 시작 (매시간 RDI 갱신)")
+
+@app.on_event("shutdown")
+async def stop_scheduler():
+    _scheduler.shutdown()
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,4 +1,5 @@
 fastapi>=0.110.0
+apscheduler>=3.10.0
 uvicorn[standard]>=0.29.0
 pydantic>=2.6.0
 pandas>=2.2.0
