@@ -1,7 +1,7 @@
 -- ============================================================
 -- Redash 쿼리 01: VOC 일별 통계 분석
--- 대시보드: VOC 스파이크 모니터링
--- 기본 조회 범위: 최근 30일 (SQL 내 고정, 파라미터 입력 불필요)
+-- 기본값: 최근 30일 ~ 오늘 (파라미터 비워도 동작)
+-- 변경 시: start_date / end_date 직접 입력
 -- ============================================================
 
 SELECT
@@ -42,5 +42,7 @@ SELECT
     END AS days_since_last_spike
 
 FROM voc_daily_stats v
-WHERE v.date BETWEEN (CURRENT_DATE - INTERVAL '30 days') AND CURRENT_DATE
+WHERE v.date BETWEEN
+    COALESCE(NULLIF('{{start_date}}', '')::DATE, CURRENT_DATE - INTERVAL '30 days')
+    AND COALESCE(NULLIF('{{end_date}}', '')::DATE, CURRENT_DATE)
 ORDER BY v.date DESC;
