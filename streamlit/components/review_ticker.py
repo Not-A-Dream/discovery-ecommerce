@@ -125,9 +125,10 @@ def _cached_reviews() -> list[dict]:
     return _get_reviews(10)
 
 
-def render_review_ticker(label: str = "🌟 고객 긍정 리뷰"):
+def render_review_ticker(label: str = "고객 리뷰"):
     """
     각 대시보드 상단에 흐르는 긍정 리뷰 티커 바를 렌더링합니다.
+    흰 배경 + inset shadow (파인 느낌), 이모티콘·플랫폼명 없음.
 
     사용법:
         from components.review_ticker import render_review_ticker
@@ -135,7 +136,7 @@ def render_review_ticker(label: str = "🌟 고객 긍정 리뷰"):
     """
     reviews = _cached_reviews()
 
-    # ── 티커 아이템 HTML 생성 ──────────────────────────────
+    # ── 티커 아이템 HTML 생성 (플랫폼·이모티콘 제외) ──────
     items_html = ""
     for r in reviews:
         stars   = "★" * r["rating"] + "☆" * (5 - r["rating"])
@@ -144,115 +145,118 @@ def render_review_ticker(label: str = "🌟 고객 긍정 리뷰"):
                    .replace("<", "&lt;")
                    .replace(">", "&gt;")
                    .replace('"', "&quot;"))
+        # 이모티콘 제거 (유니코드 이모지 범위)
+        content = re.sub(
+            r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF"
+            r"\U0001F900-\U0001F9FF\u2700-\u27BF]+",
+            "", content
+        ).strip()
+        if not content:
+            continue
         items_html += f"""
         <span class="rt-item">
-            <span class="rt-platform">{r['platform']}</span>
             <span class="rt-stars">{stars}</span>
             <span class="rt-quote">"{content}"</span>
             <span class="rt-author">— {r['author']}</span>
-            <span class="rt-sep">│</span>
+            <span class="rt-sep">·</span>
         </span>"""
 
-    # 무한 루프를 위해 2회 반복
-    ticker_content = items_html + items_html
+    ticker_content = items_html + items_html  # 무한 루프용 2회 반복
 
     html = f"""
 <style>
-/* ── 티커 래퍼 ─────────────────────────────────────── */
+/* ── 래퍼: 흰 배경 + inset 명암 (파인 느낌) ────────── */
 .rt-wrap {{
-    background: linear-gradient(90deg, #00C4C4 0%, #4F8EF7 50%, #8B5CF6 100%);
-    border-radius: 10px;
-    padding: 0;
+    background : #F4F6F8;
+    border     : 1px solid #DDE2E8;
+    border-radius: 8px;
+    padding    : 0;
     margin-bottom: 18px;
-    overflow: hidden;
-    box-shadow: 0 3px 12px rgba(0,196,196,0.20);
-    display: flex;
+    overflow   : hidden;
+    display    : flex;
     align-items: stretch;
-    min-height: 42px;
+    min-height : 40px;
+    box-shadow :
+        inset 0 2px 4px rgba(0,0,0,0.08),
+        inset 0 -1px 2px rgba(255,255,255,0.90),
+        0 1px 2px rgba(255,255,255,0.80);
 }}
 
-/* ── 라벨 배지 ─────────────────────────────────────── */
+/* ── 라벨: 살짝 올라온 흰 필 ───────────────────────── */
 .rt-label {{
-    background: rgba(0,0,0,0.22);
-    color: #fff;
-    font-size: 11.5px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    background : #FFFFFF;
+    color      : #374151;
+    font-size  : 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     white-space: nowrap;
-    display: flex;
+    display    : flex;
     align-items: center;
-    padding: 0 14px;
-    border-radius: 10px 0 0 10px;
+    padding    : 0 14px;
+    border-radius: 7px 0 0 7px;
     flex-shrink: 0;
-    border-right: 1px solid rgba(255,255,255,0.2);
+    border-right: 1px solid #DDE2E8;
+    box-shadow : 1px 0 3px rgba(0,0,0,0.06);
 }}
 
 /* ── 스크롤 트랙 ────────────────────────────────────── */
 .rt-track-outer {{
-    overflow: hidden;
-    flex: 1;
-    display: flex;
+    overflow   : hidden;
+    flex       : 1;
+    display    : flex;
     align-items: center;
 }}
 .rt-track {{
-    display: inline-flex;
+    display    : inline-flex;
     align-items: center;
     white-space: nowrap;
-    animation: rt-scroll 80s linear infinite;
-    padding: 0 10px;
+    animation  : rt-scroll 90s linear infinite;
+    padding    : 0 16px;
 }}
 .rt-track:hover {{
     animation-play-state: paused;
     cursor: default;
 }}
 
-/* ── 티커 아이템 ────────────────────────────────────── */
+/* ── 아이템 ─────────────────────────────────────────── */
 .rt-item {{
-    display: inline-flex;
+    display    : inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 0 18px;
-    color: #fff;
-    font-size: 13px;
+    gap        : 6px;
+    padding    : 0 16px;
+    color      : #374151;
+    font-size  : 13px;
     line-height: 1.4;
 }}
-.rt-platform {{
-    background: rgba(255,255,255,0.18);
-    border-radius: 20px;
-    padding: 2px 9px;
-    font-size: 11.5px;
-    font-weight: 600;
-    white-space: nowrap;
-    flex-shrink: 0;
-}}
 .rt-stars {{
-    font-size: 11px;
-    color: #FFD700;
-    letter-spacing: 1px;
+    font-size  : 10.5px;
+    color      : #F59E0B;
+    letter-spacing: 1.5px;
     flex-shrink: 0;
 }}
 .rt-quote {{
-    font-style: italic;
-    opacity: 0.95;
-    max-width: 320px;
-    overflow: hidden;
+    font-style : italic;
+    color      : #4B5563;
+    max-width  : 340px;
+    overflow   : hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }}
 .rt-author {{
-    font-size: 11px;
-    opacity: 0.70;
+    font-size  : 11px;
+    color      : #9CA3AF;
     white-space: nowrap;
     flex-shrink: 0;
 }}
 .rt-sep {{
-    color: rgba(255,255,255,0.30);
-    font-size: 20px;
-    margin: 0 6px;
+    color      : #D1D5DB;
+    font-size  : 16px;
+    margin     : 0 4px;
     flex-shrink: 0;
 }}
 
-/* ── 스크롤 애니메이션 ─────────────────────────────── */
+/* ── 애니메이션 ─────────────────────────────────────── */
 @keyframes rt-scroll {{
     0%   {{ transform: translateX(0); }}
     100% {{ transform: translateX(-50%); }}
