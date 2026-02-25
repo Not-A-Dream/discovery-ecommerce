@@ -9,7 +9,7 @@ import streamlit as st
 import plotly.graph_objects as go
 import plotly.express as px
 import pandas as pd
-from data.sample_data import generate_news_articles, generate_sentiment_timeline
+from data.db_data import load_news_articles, load_sentiment_timeline
 
 st.set_page_config(page_title="News Admin | Discovery", page_icon="N", layout="wide")
 
@@ -57,7 +57,7 @@ hr { border-color: #E2E8F0 !important; }
 
 @st.cache_data(ttl=300)
 def load():
-    return generate_news_articles(80), generate_sentiment_timeline(30)
+    return load_news_articles(80), load_sentiment_timeline(30)
 
 news_df, tl = load()
 

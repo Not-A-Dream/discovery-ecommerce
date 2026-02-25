@@ -13,12 +13,8 @@ import numpy as np
 import json
 from datetime import datetime, timedelta
 import random
-from data.sample_data import (
-    generate_voc_daily_stats,
-    generate_news_articles,
-    generate_internal_reviews,
-    generate_platform_summary,
-)
+from data.db_data import load_voc_daily_stats, load_news_articles
+from data.sample_data import generate_internal_reviews, generate_platform_summary
 
 st.set_page_config(page_title="VOC Spike | Discovery", page_icon="V", layout="wide")
 
@@ -48,8 +44,8 @@ hr { border-color: #E2E8F0 !important; }
 
 @st.cache_data(ttl=300)
 def load():
-    voc   = generate_voc_daily_stats(60)
-    nws   = generate_news_articles(60)
+    voc   = load_voc_daily_stats(60)
+    nws   = load_news_articles(60)
     revs  = generate_internal_reviews(300, 60)
     psumm = generate_platform_summary()
     return voc, nws, revs, psumm

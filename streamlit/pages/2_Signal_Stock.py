@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
-from data.sample_data import generate_stock_data, generate_news_articles
+from data.db_data import load_stock_data, load_news_articles
 
 st.set_page_config(page_title="Signal Stock | Discovery", page_icon="S", layout="wide")
 
@@ -34,7 +34,7 @@ hr { border-color: #E2E8F0 !important; }
 
 @st.cache_data(ttl=180)
 def load():
-    return generate_stock_data(), generate_news_articles(60)
+    return load_stock_data(), load_news_articles(60)
 
 @st.cache_data(ttl=180)
 def make_price_history(ticker: str, days: int = 30):

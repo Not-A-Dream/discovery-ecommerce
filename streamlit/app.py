@@ -12,12 +12,12 @@ from plotly.subplots import make_subplots
 import pandas as pd
 import json
 
-from data.sample_data import (
-    generate_sentiment_timeline,
-    generate_news_articles,
-    generate_voc_daily_stats,
-    generate_stock_data,
-    generate_issue_alerts,
+from data.db_data import (
+    load_sentiment_timeline,
+    load_news_articles,
+    load_voc_daily_stats,
+    load_stock_data,
+    load_issue_alerts,
 )
 
 st.set_page_config(
@@ -164,11 +164,11 @@ if "show_detail" not in st.session_state:
 @st.cache_data(ttl=300)
 def load_all():
     return {
-        "timeline": generate_sentiment_timeline(30),
-        "news":     generate_news_articles(60),
-        "voc":      generate_voc_daily_stats(30),
-        "stocks":   generate_stock_data(),
-        "alerts":   generate_issue_alerts(),
+        "timeline": load_sentiment_timeline(30),
+        "news":     load_news_articles(60),
+        "voc":      load_voc_daily_stats(30),
+        "stocks":   load_stock_data(),
+        "alerts":   load_issue_alerts(),
     }
 
 data   = load_all()
