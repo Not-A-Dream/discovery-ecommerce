@@ -20,9 +20,21 @@ WITH daily_news AS (
         AND (NULLIF('{{ticker}}',   '') IS NULL OR '{{ticker}}'   = '전체' OR related_ticker = '{{ticker}}')
     GROUP BY DATE(published_at)
 ),
-top_articles AS (
+top_ranked AS (
+    -- ROW_NUMBER()를 FILTER 안에 직접 쓸 수 없어 서브쿼리로 분리
     SELECT
         DATE(published_at) AS pub_date,
+        id, title, source, sentiment, impact_score,
+        ROW_NUMBER() OVER (
+            PARTITION BY DATE(published_at)
+            ORDER BY impact_score DESC
+        ) AS rn
+    FROM news_articles
+    WHERE published_at >= NOW() - (COALESCE(NULLIF('{{days}}', '')::INTEGER, 30) * INTERVAL '1 day')
+),
+top_articles AS (
+    SELECT
+        pub_date,
         JSONB_AGG(
             JSONB_BUILD_OBJECT(
                 'id',           id,
@@ -32,13 +44,10 @@ top_articles AS (
                 'impact_score', impact_score
             )
             ORDER BY impact_score DESC
-        ) FILTER (WHERE ROW_NUMBER() OVER (
-            PARTITION BY DATE(published_at)
-            ORDER BY impact_score DESC
-        ) <= 3) AS top3_articles
-    FROM news_articles
-    WHERE published_at >= NOW() - (COALESCE(NULLIF('{{days}}', '')::INTEGER, 30) * INTERVAL '1 day')
-    GROUP BY DATE(published_at)
+        ) AS top3_articles
+    FROM top_ranked
+    WHERE rn <= 3
+    GROUP BY pub_date
 )
 SELECT
     d.pub_date,
