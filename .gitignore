@@ -36,6 +36,9 @@ ENV/
 db/*.db
 db/*.sqlite
 db/*.sqlite3
+streamlit/db/*.db
+streamlit/db/*.sqlite
+streamlit/db/*.sqlite3
 *.db-journal
 *.db-wal
 *.db-shm
