@@ -1,7 +1,8 @@
 -- ============================================================
 -- Redash 쿼리 03: 주가 신호 분석
 -- 대시보드: Signal Stock 모니터링
--- 파라미터: {{hours}}, {{signal_type}}
+-- 파라미터: {{hours}} (기본: 24), {{signal_type}} (기본: 전체)
+-- 파라미터 비어 있어도 동작 (COALESCE 기본값 적용)
 -- ============================================================
 
 WITH latest_signals AS (
@@ -23,8 +24,8 @@ alert_signals AS (
     SELECT *
     FROM latest_signals
     WHERE
-        ('{{signal_type}}' = '전체' OR signal_type = '{{signal_type}}')
-        AND recorded_at >= NOW() - INTERVAL '{{hours}} hours'
+        (NULLIF('{{signal_type}}', '') IS NULL OR '{{signal_type}}' = '전체' OR signal_type = '{{signal_type}}')
+        AND recorded_at >= NOW() - (COALESCE(NULLIF('{{hours}}', '')::INTEGER, 24) * INTERVAL '1 hour')
     ORDER BY ABS(change_pct) DESC
 ),
 related_news_count AS (
@@ -35,7 +36,7 @@ related_news_count AS (
         COUNT(*) FILTER (WHERE sentiment = 'positive') AS pos_news,
         MAX(impact_score) AS max_impact
     FROM news_articles
-    WHERE published_at >= NOW() - INTERVAL '{{hours}} hours'
+    WHERE published_at >= NOW() - (COALESCE(NULLIF('{{hours}}', '')::INTEGER, 24) * INTERVAL '1 hour')
     GROUP BY related_ticker
 )
 SELECT
