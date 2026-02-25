@@ -45,8 +45,8 @@ st.markdown("""
 /* 기본 텍스트 */
 .stMarkdown p, .stText { color: #0F172A; }
 
-/* 블록 패딩 */
-.block-container { padding: 1rem 1.5rem 1rem 1.5rem !important; }
+/* 블록 패딩 — padding-top은 Streamlit 헤더바(≈3.75rem) 높이 확보 */
+.block-container { padding: 4.5rem 1.5rem 1rem 1.5rem !important; }
 
 /* 섹션 헤더 — 민트 왼쪽 라인 + 연한 민트 배경 */
 .sec-header {
@@ -385,7 +385,7 @@ with col_gauge:
         margin=dict(t=15, b=5, l=20, r=20),
         font={"color": "#475569"},
     )
-    st.plotly_chart(fig_g, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_g, width="stretch", config={"displayModeBar": False})
 
 # ── 도넛 ───────────────────────────────────────────────────
 with col_donut:
@@ -427,7 +427,7 @@ with col_donut:
         height=230,
         margin=dict(t=15, b=5, l=20, r=90),
     )
-    st.plotly_chart(fig_d, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_d, width="stretch", config={"displayModeBar": False})
 
 # ── KPI 카드 ───────────────────────────────────────────────
 with col_kpi:
@@ -529,7 +529,7 @@ fig_tl.update_layout(
     ),
     hovermode="x unified",
 )
-st.plotly_chart(fig_tl, use_container_width=True, config={"displayModeBar": False})
+st.plotly_chart(fig_tl, width="stretch", config={"displayModeBar": False})
 
 
 # ──────────────────────────────────────────────────────────
@@ -589,7 +589,7 @@ with c_voc:
         yaxis=dict(tickfont={"size": 9, "color": "#94A3B8"}, range=[0, 110],
                    gridcolor="#E2E8F0"),
     )
-    st.plotly_chart(fig_rdi, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_rdi, width="stretch", config={"displayModeBar": False})
 
     spike_days_list = voc[voc["spike_alert"] == 1].tail(3)
     for _, r in spike_days_list.iterrows():

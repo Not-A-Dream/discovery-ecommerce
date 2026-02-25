@@ -17,7 +17,7 @@ st.markdown("""
 <style>
 .stApp { background-color: #F8FAFC; }
 [data-testid="stSidebar"] { background-color: #FFFFFF; border-right: 1px solid #E2E8F0; }
-.block-container { padding: 1rem 1.5rem !important; }
+.block-container { padding: 4.5rem 1.5rem 1rem !important; }
 .sec-header {
     border-left: 4px solid #8B5CF6;
     background: #FAF5FF;
@@ -117,7 +117,7 @@ with ca:
                    gridcolor="#E2E8F0"),
         showlegend=False,
     )
-    st.plotly_chart(fig_line, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_line, width="stretch", config={"displayModeBar": False})
 
 with cb:
     st.markdown('<div class="sec-header">ImpactScore 분포</div>', unsafe_allow_html=True)
@@ -133,7 +133,7 @@ with cb:
         showlegend=False, bargap=0.05,
     )
     fig_hist.update_traces(marker_line_width=0)
-    st.plotly_chart(fig_hist, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_hist, width="stretch", config={"displayModeBar": False})
 
 # ── 뉴스 목록 ──────────────────────────────────────────────
 st.markdown('<div class="sec-header">뉴스 목록 (필터·메모)</div>', unsafe_allow_html=True)
@@ -196,7 +196,7 @@ for _, row in filtered.head(25).iterrows():
             </div>
             """, unsafe_allow_html=True)
         with col_act:
-            if st.button("메모", key=f"memo_btn_{row['id']}", use_container_width=True):
+            if st.button("메모", key=f"memo_btn_{row['id']}", width="stretch"):
                 st.session_state[f"memo_open_{row['id']}"] = not st.session_state.get(f"memo_open_{row['id']}", False)
 
         if st.session_state.get(f"memo_open_{row['id']}", False):

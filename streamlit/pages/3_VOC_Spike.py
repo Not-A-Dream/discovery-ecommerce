@@ -26,7 +26,7 @@ st.markdown("""
 <style>
 .stApp { background-color: #F8FAFC; }
 [data-testid="stSidebar"] { background-color: #FFFFFF; border-right: 1px solid #E2E8F0; }
-.block-container { padding: 1rem 1.5rem !important; }
+.block-container { padding: 4.5rem 1.5rem 1rem !important; }
 .sec-header {
     border-left: 4px solid #8B5CF6;
     background: #FAF5FF;
@@ -149,7 +149,7 @@ with cg:
         paper_bgcolor="rgba(255,255,255,0.95)",
         height=230, margin=dict(t=15, b=5, l=15, r=15),
     )
-    st.plotly_chart(fig_rdi_g, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_rdi_g, width="stretch", config={"displayModeBar": False})
 
 with ct:
     st.markdown('<div class="sec-header">RDI 타임라인 (60일)</div>', unsafe_allow_html=True)
@@ -199,7 +199,7 @@ with ct:
                     title=dict(text="VOC 건수", font=dict(size=10, color="#8B5CF6"))),
         barmode="overlay", hovermode="x unified",
     )
-    st.plotly_chart(fig_rdi_tl, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_rdi_tl, width="stretch", config={"displayModeBar": False})
 
 # ── ROW 3 — 스파이크 이력 + 키워드 ────────────────────────
 cs, ck = st.columns([1.5, 1])
@@ -246,7 +246,7 @@ with ck:
         yaxis=dict(tickfont={"size":9,"color":"#475569"}),
         showlegend=False,
     )
-    st.plotly_chart(fig_kw, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_kw, width="stretch", config={"displayModeBar": False})
 
 # ── ROW 4 — 내부 리뷰 원본 ─────────────────────────────────
 st.divider()
@@ -327,13 +327,21 @@ with tab_plat:
         yaxis=dict(tickfont={"size":9,"color":"#94A3B8"}, gridcolor="#E2E8F0"),
         showlegend=False,
     )
-    st.plotly_chart(fig_plat, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_plat, width="stretch", config={"displayModeBar": False})
 
     disp = platform_summary.copy()
     disp.columns = ["플랫폼", "총 리뷰", "VOC 건수", "VOC율 (%)", "평균 평점"]
+
+    def _color_voc(val):
+        if val >= 18:
+            return "background-color: #FEE2E2; color: #DC2626"
+        elif val >= 12:
+            return "background-color: #FEF3C7; color: #D97706"
+        return "background-color: #DCFCE7; color: #16A34A"
+
     st.dataframe(
-        disp.style.background_gradient(subset=["VOC율 (%)"], cmap="RdYlGn_r"),
-        use_container_width=True, hide_index=True,
+        disp.style.map(_color_voc, subset=["VOC율 (%)"]),
+        width="stretch", hide_index=True,
     )
 
 # ── ROW 5 — 스파이크 날짜 뉴스 ────────────────────────────

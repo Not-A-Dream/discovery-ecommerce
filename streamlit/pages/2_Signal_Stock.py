@@ -18,7 +18,7 @@ st.markdown("""
 <style>
 .stApp { background-color: #F8FAFC; }
 [data-testid="stSidebar"] { background-color: #FFFFFF; border-right: 1px solid #E2E8F0; }
-.block-container { padding: 1rem 1.5rem !important; }
+.block-container { padding: 4.5rem 1.5rem 1rem !important; }
 .sec-header {
     border-left: 4px solid #00C4C4;
     background: #F0FFFE;
@@ -145,7 +145,7 @@ with ch_a:
         legend=dict(font={"size":10,"color":"#475569"}, bgcolor="rgba(0,0,0,0)"),
         hovermode="x unified",
     )
-    st.plotly_chart(fig_px, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig_px, width="stretch", config={"displayModeBar": False})
 
 with ch_b:
     chg = sel_row["change_pct"]
@@ -219,4 +219,4 @@ fig_bar.update_layout(
     yaxis=dict(tickfont={"size":9,"color":"#94A3B8"}, gridcolor="#E2E8F0", zeroline=False),
     showlegend=False,
 )
-st.plotly_chart(fig_bar, use_container_width=True, config={"displayModeBar": False})
+st.plotly_chart(fig_bar, width="stretch", config={"displayModeBar": False})
