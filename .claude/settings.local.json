@@ -1,7 +1,40 @@
 {
   "permissions": {
     "allow": [
-      "WebFetch(domain:docs.streamlit.io)"
+      "WebFetch(domain:docs.streamlit.io)",
+      "Bash(wc:*)",
+      "Bash(docker info:*)",
+      "Bash(make install:*)",
+      "Bash(netstat:*)",
+      "Bash(ss:*)",
+      "Bash(choco:*)",
+      "Bash(scoop:*)",
+      "Bash(winget:*)",
+      "Bash(pip install:*)",
+      "Bash(docker compose up:*)",
+      "Bash(docker compose run:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(docker exec:*)",
+      "Bash(curl:*)",
+      "Bash(python3:*)",
+      "Bash(docker ps:*)",
+      "Bash(python -c \":*)",
+      "Bash(python:*)",
+      "Bash(REDASH_KEY=\"9DJMuEBHCVBANIjApVaFkX3lYJN8Cjn1fY23R9lJ\")",
+      "Bash(REDASH_KEY=\"Envm5bqkhOYOn960DePaaAxJWIUbrFeE9huEdMwz\":*)",
+      "Bash(docker restart:*)",
+      "Bash(git push:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch:*)",
+      "Bash(git stash:*)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(pip show streamlit)",
+      "Bash(pkill -f \"streamlit run\")",
+      "Bash(taskkill //PID 52204 //F)",
+      "Bash(pip show streamlit-shadcn-ui)",
+      "Bash(where python)",
+      "Bash(C:/Users/UseR/AppData/Local/Programs/Python/Python313/python.exe -c \":*)"
     ]
   }
 }
