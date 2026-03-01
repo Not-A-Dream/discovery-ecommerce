@@ -1,131 +1,294 @@
 # Discovery E-Commerce Intelligence
 
-> 이커머스 이슈 스파이크 탐지 시스템 — 뉴스·VOC·주가 통합 분석
+> Integrated e-commerce intelligence platform for detecting issue spikes across news, customer reviews, and stock signals.
 
-## 시스템 구조
+---
+
+## Overview
+
+Discovery E-Commerce Intelligence is a multi-signal monitoring system that aggregates news sentiment, VOC (Voice of Customer) anomaly detection, stock price signals, and real-time weather data into a unified analytical dashboard. It is designed to surface early warning signals before e-commerce issues escalate.
+
+---
+
+## Architecture
 
 ```
 Discovery E-Commerce Intelligence
-│
-├── 📰 news-administor     뉴스 수집·스코어링·메모 관리 허브
-│   └── Purple-Letter 엔진 (ImpactScore, 감성분석) 재사용
-│
-├── 📈 signal-stock        이커머스 주가 신호 모니터링
-│   └── e-commerce-discovery 엔진 (yfinance, NewsAPI) 재사용
-│
-├── 🔔 voc-spike           고객 리뷰 이상감지 (RDI 모델)
-│   └── k_rdi_backtest 모델 (ROC-AUC 0.94) 재사용
-│
-├── 📊 Redash              SQL 기반 데이터 쿼리 대시보드 ← 우선순위 1순위
-│   └── 5개 준비된 쿼리 + 통합 이슈 알림 조회
-│
-└── 🖥️ Streamlit           통합 대시보드 (무료 배포)
-    └── 감성 게이지 + 타임라인 + 클릭 → 뉴스 연계
+|
++-- news-administor        News ingestion, scoring, and memo management
+|   +-- Purple-Letter engine (ImpactScore, sentiment analysis)
+|
++-- signal-stock           E-commerce stock signal monitoring
+|   +-- e-commerce-discovery engine (yfinance, NewsAPI)
+|
++-- voc-spike              Customer review anomaly detection (RDI model)
+|   +-- k_rdi_backtest model (ROC-AUC 0.94)
+|
++-- Redash                 SQL-based query dashboard  [Priority 1]
+|   +-- 5 pre-built queries + integrated issue alert view
+|
++-- Streamlit              Unified dashboard with Weather News
+    +-- Sentiment gauge + timeline + click-to-news + weather caster
 ```
 
-## 빠른 시작
+---
 
-### 1. Streamlit만 실행 (즉시 확인 가능)
+## Repository Structure
+
+```
+discovery-ecommerce/
+|-- streamlit/
+|   |-- app.py                       Main dashboard entry point
+|   |-- requirements.txt
+|   |-- pages/
+|   |   +-- 0_Weather_News.py        Weather caster news page (shadcn UI)
+|   |-- weather/
+|   |   |-- weather_service.py       Open-Meteo API client + WeatherKit reference
+|   |   |-- weather_db.py            SQLite weather data store (4 tables)
+|   |   +-- caster_engine.py         Rule-based Korean meteorological briefing engine
+|   |-- components/
+|   |   +-- weather_card.py          Weather card component (reserved)
+|   +-- data/
+|-- redash/
+|   +-- queries/                     Pre-built SQL query files
+|-- db/
+|   +-- discovery.db                 SQLite database (development)
+|-- .env.example
+|-- Makefile
++-- docker-compose.yml
+```
+
+---
+
+## Quick Start
+
+### 1. Streamlit only (immediate preview)
 
 ```bash
 cd C:\Discovery\Cosmo\dev\discovery-ecommerce
 make streamlit
-# 또는
+# or manually:
 cd streamlit && pip install -r requirements.txt && streamlit run app.py
 ```
 
-→ http://localhost:8501 접속
+Access at: http://localhost:8501
 
-### 2. Redash 실행 (Docker 필요)
+### 2. Redash (requires Docker)
 
 ```bash
 make redash
-# 약 30초 후 http://localhost:5000 접속
+# After ~30 seconds, access at: http://localhost:5000
 
-# 최초 1회 DB 초기화:
+# First-time setup (run once):
 docker exec discovery_redash python manage.py database create_tables
 docker exec -it discovery_redash python manage.py users create_root \
   --email admin@discovery.com --password yourpass --name Admin
 ```
 
-### 3. 전체 스택 실행
+### 3. Full stack
 
 ```bash
-cp .env.example .env    # API 키 설정
+cp .env.example .env    # configure API keys
 make all
 ```
 
-## 서비스 접속 주소
+---
 
-| 서비스 | URL | 설명 |
-|--------|-----|------|
-| Streamlit | http://localhost:8501 | 메인 대시보드 |
-| Redash | http://localhost:5000 | SQL 쿼리 분석 |
-| News Admin API | http://localhost:8000/docs | 뉴스 관리 API |
-| Signal Stock API | http://localhost:8001/docs | 주가 신호 API |
-| VOC Spike API | http://localhost:8002/docs | VOC 이상감지 API |
+## Service Endpoints
 
-## Streamlit 무료 배포 (Streamlit Cloud)
+| Service           | URL                          | Description                   |
+|-------------------|------------------------------|-------------------------------|
+| Streamlit         | http://localhost:8501        | Main dashboard                |
+| Redash            | http://localhost:5000        | SQL query analytics           |
+| News Admin API    | http://localhost:8000/docs   | News management REST API      |
+| Signal Stock API  | http://localhost:8001/docs   | Stock signal REST API         |
+| VOC Spike API     | http://localhost:8002/docs   | VOC anomaly detection API     |
+
+---
+
+## Weather News Module
+
+The Weather News page (`pages/0_Weather_News.py`) provides a meteorological caster-style briefing for four Korean cities, built on top of the Open-Meteo free API and designed against the Apple WeatherKit REST API specification.
+
+### Key Features
+
+- Real-time weather data via Open-Meteo (no API key required)
+- Rule-based Korean caster engine generating structured briefings
+- Quantified meteorological indicators: pressure trend, dew point spread, precipitation probability
+- 24-hour temperature, precipitation, and pressure trend charts (Plotly)
+- 7-day forecast with temperature range visualization
+- shadcn/ui metric cards for 8 key weather indicators per city
+- City tabs: Seoul, Busan, Jeju, Daegu
+- WeatherKit REST API integration reference (JWT/ES256 authentication design)
+
+### Weather Data Pipeline
+
+```
+Scheduler (5 min) --> fetch_weather() --> WeatherDB.save_current()
+                                      --> WeatherDB.save_hourly()
+                                      --> Streamlit cache (TTL=300s)
+```
+
+### Caster Engine Logic
+
+The `caster_engine.py` module applies rule-based logic to produce Korean-language weather briefings:
+
+| Signal                        | Threshold                  | Output                         |
+|-------------------------------|----------------------------|--------------------------------|
+| Precipitation probability     | >= 60% (6h)                | Umbrella advisory              |
+| Pressure trend (fast fall)    | delta <= -3.0 hPa/3h       | Weather change warning         |
+| Dew point spread              | <= 3.0 deg C               | Near-saturation warning        |
+| WMO code (thunderstorm)       | 95, 96, 99                 | Lightning hazard advisory      |
+| WMO code (snow)               | 71, 73, 75, 77             | Road icing advisory            |
+| Temperature                   | >= 30 deg C or <= 3 deg C  | Heat wave / cold wave advisory |
+| Daily temperature range       | >= 12 deg C                | Layering recommendation        |
+| Wind speed                    | >= 30 km/h                 | Strong wind advisory           |
+
+Confidence score is computed from a penalty accumulation model (0 to 100).
+
+### WeatherKit Integration Reference
+
+When migrating from Open-Meteo to Apple WeatherKit REST API:
+
+```
+Endpoint:
+  GET https://weatherkit.apple.com/api/v1/weather/{lang}/{lat}/{lon}
+      ?dataSets=currentWeather,forecastHourly,forecastDaily
+      &timezone=Asia/Seoul
+
+Authentication:
+  JWT signed with ES256 using Apple Developer credentials
+  Headers: { kid: KEY_ID, id: TEAM_ID.BUNDLE_ID }
+  Claims:  { iss: TEAM_ID, sub: BUNDLE_ID, exp: now+1800 }
+
+Note:
+  forecastNextHour (minute-level nowcast) is not supported in South Korea.
+  Use Korea Meteorological Administration (KMA) neighborhood forecast API
+  as an alternative for sub-hourly precipitation data.
+```
+
+### Weather Database Schema
+
+SQLite (development) / PostgreSQL (production):
+
+```
+weather_locations    -- observation site registry
+weather_current      -- current weather snapshots (upsert every 5 min)
+weather_hourly       -- hourly forecast (overwrite every hour)
+weather_daily        -- daily forecast (overwrite daily)
+```
+
+PostgreSQL migration: `weather_current` can be converted to a TimescaleDB hypertable
+using `SELECT create_hypertable('weather_current', 'observed_at')`.
+
+---
+
+## Data Flow
+
+```
+[News RSS/API]   --> news-administor  --> DB(news_articles)
+                                      |
+[yfinance]       --> signal-stock    --> DB(stock_signals)   --> issue_alerts
+                                      |                             |
+[Review CSV]     --> voc-spike       --> DB(voc_daily_stats)        |
+                                                                    |
+                     Redash <-- PostgreSQL <-----------------------+
+                     Streamlit <-- SQLite (dev) / PostgreSQL (prod)
+
+[Open-Meteo API] --> weather_service --> DB(weather_current / hourly / daily)
+                                     --> Streamlit Weather News page
+```
+
+---
+
+## Existing Project Integration
+
+| Source Project         | Module           | Integration Method                                      |
+|------------------------|------------------|---------------------------------------------------------|
+| Purple-Letter          | news-administor  | Direct import of ImpactScorer and transformer pipeline  |
+| e-commerce-discovery   | signal-stock     | Reuse collector/price.py and notion/writer.py           |
+| k_rdi_backtest         | voc-spike        | Reuse trained model (model.pkl) and rdi_data.csv        |
+
+---
+
+## Environment Variables
+
+Copy `.env.example` to `.env` and configure:
 
 ```bash
-# 1. GitHub에 코드 푸시
+NEWSAPI_KEY=...            # Free registration at https://newsapi.org
+NOTION_TOKEN=...           # Reuse from existing e-commerce-discovery setup
+TELEGRAM_BOT_TOKEN=...     # Reuse from existing e-commerce-discovery setup
+REDASH_SECRET_KEY=...      # Any long random string
+```
+
+---
+
+## Dashboard Composition
+
+- **Gauge**: Overall sentiment score (1 to 5, Positive / Neutral / Negative)
+- **Donut chart**: Positive / negative / neutral ratio breakdown
+- **KPI cards**: Total news collected, VOC review count, HIGH alert count
+- **Timeline**: Daily stacked bar (pos/neg/neu) + sentiment score line + VOC spike markers
+- **Sidebar alerts**: Click to expand related news and analyst comment panel
+- **Weather News**: Meteorological caster briefing with 8 metric cards, 24h chart, 7-day forecast
+
+---
+
+## Redash Query Reference
+
+| No. | File                         | Purpose                                         |
+|-----|------------------------------|-------------------------------------------------|
+| 01  | voc_daily_stats.sql          | VOC daily statistics and RDI moving average     |
+| 02  | news_sentiment_trend.sql     | News sentiment and impact score trend           |
+| 03  | stock_signals.sql            | Stock signals linked to related news            |
+| 04  | issue_alerts_dashboard.sql   | Integrated issue alerts with click-to-news      |
+| 05  | keyword_frequency.sql        | Combined news and VOC keyword frequency         |
+
+---
+
+## Deployment (Streamlit Cloud)
+
+```bash
+# 1. Push to GitHub
 git init && git add . && git commit -m "feat: discovery ecommerce v0.1"
 git remote add origin https://github.com/your-id/discovery-ecommerce.git
 git push -u origin main
 
-# 2. https://share.streamlit.io 접속
-# 3. "New app" → GitHub 연결 → streamlit/app.py 선택
-# 4. 환경변수(secrets) 설정 후 Deploy
+# 2. Visit https://share.streamlit.io
+# 3. New app -> connect GitHub -> select streamlit/app.py
+# 4. Configure environment variables (secrets) and deploy
 ```
 
-> **비용**: Streamlit Cloud 무료 플랜으로 충분 (공개 repo)
+Streamlit Cloud free tier is sufficient for public repositories.
 
-## 데이터 흐름
+---
 
-```
-[뉴스 RSS/API]  →  news-administor  →  DB(news_articles)
-                                    ↓
-[yfinance]      →  signal-stock    →  DB(stock_signals)    →  issue_alerts
-                                    ↓                               ↓
-[리뷰 CSV]      →  voc-spike       →  DB(voc_daily_stats)          ↓
-                                                                    ↓
-                    Redash ←── PostgreSQL ←──────────────────────────┘
-                    Streamlit ←── SQLite (개발) / PostgreSQL (운영)
-```
+## Technology Stack
 
-## 기존 프로젝트 연동
+| Layer            | Technology                                           |
+|------------------|------------------------------------------------------|
+| Dashboard        | Streamlit 1.32+, streamlit-shadcn-ui, streamlit-lottie |
+| Charts           | Plotly 5.19+                                         |
+| Weather API      | Open-Meteo (free), WeatherKit (reference design)     |
+| Stock data       | yfinance                                             |
+| News data        | NewsAPI                                              |
+| Database (dev)   | SQLite with WAL journal mode                         |
+| Database (prod)  | PostgreSQL + TimescaleDB (optional)                  |
+| Analytics UI     | Redash                                               |
+| ML model         | scikit-learn (RDI anomaly detection, ROC-AUC 0.94)   |
+| Containerization | Docker Compose                                       |
 
-| 기존 프로젝트 | 새 모듈 | 활용 방식 |
-|-------------|---------|----------|
-| Purple-Letter | news-administor | ImpactScorer, transformer 직접 import |
-| e-commerce-discovery | signal-stock | collector/price.py, notion/writer.py 재사용 |
-| k_rdi_backtest | voc-spike | 학습된 모델(model.pkl) + rdi_data.csv 재사용 |
+---
 
-## 환경변수
+## License
 
-`.env.example`을 `.env`로 복사 후 설정:
+This project is licensed under the
+**Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**.
 
-```bash
-NEWSAPI_KEY=...           # https://newsapi.org 무료 가입
-NOTION_TOKEN=...          # 기존 e-commerce-discovery 설정값 재사용
-TELEGRAM_BOT_TOKEN=...    # 기존 e-commerce-discovery 설정값 재사용
-REDASH_SECRET_KEY=...     # 임의의 긴 문자열
-```
+You are free to share and adapt this work for any non-commercial purpose,
+provided that you give appropriate credit and indicate if changes were made.
+**Commercial use of any kind is not permitted.**
 
-## 대시보드 구성 (이미지 레퍼런스)
-
-- **게이지**: 전체 감성 점수 (1~5, Positive/Neutral/Negative)
-- **도넛 차트**: 긍정/부정/중립 비율
-- **KPI 카드**: 수집 뉴스 수, VOC 리뷰 수, HIGH 알림 수
-- **타임라인**: 일별 스택 바 (긍/부/중) + 감성점수 라인 + VOC 스파이크 마킹
-- **사이드바 알림**: 클릭 → 관련 뉴스 + 담당자 코멘트 패널
-
-## Redash 쿼리 목록
-
-| # | 파일 | 용도 |
-|---|------|------|
-| 01 | voc_daily_stats.sql | VOC 일별 통계 + RDI 이동평균 |
-| 02 | news_sentiment_trend.sql | 뉴스 감성 + Impact 트렌드 |
-| 03 | stock_signals.sql | 주가 신호 + 관련 뉴스 연계 |
-| 04 | issue_alerts_dashboard.sql | 통합 이슈 알림 (클릭 → 뉴스) |
-| 05 | keyword_frequency.sql | 뉴스+VOC 통합 키워드 빈도 |
+Full license text: [LICENSE](./LICENSE)
+Human-readable summary: https://creativecommons.org/licenses/by-nc/4.0/
