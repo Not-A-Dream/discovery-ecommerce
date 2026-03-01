@@ -1,5 +1,7 @@
 # Discovery E-Commerce Intelligence
 
+※ 한글은 README_KO.md파일 참고
+
 > Integrated e-commerce intelligence platform for detecting issue spikes across news, customer reviews, and stock signals.
 
 ---
