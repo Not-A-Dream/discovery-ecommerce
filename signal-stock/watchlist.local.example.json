@@ -1,0 +1,13 @@
+{
+  "_comment": "로컬 watchlist 형식 예시 — 이 파일은 git에 추적됨. 실제 파일은 watchlist.local.json 생성",
+  "groups": [
+    {
+      "group": "group_id",
+      "label": "표시 이름",
+      "stocks": [
+        {"ticker": "AAPL",      "name": "애플",    "region": "US"},
+        {"ticker": "005930.KS", "name": "삼성전자", "region": "KR"}
+      ]
+    }
+  ]
+}

@@ -88,6 +88,10 @@ data/processed/
 Thumbs.db
 desktop.ini
 
+# ── 로컬 전용 커스텀 설정 (개인 watchlist / 조건식) ──────────
+*.local.json
+!*.local.example.json
+
 # ── 테스트 커버리지 ─────────────────────────────────────────
 .coverage
 .pytest_cache/
